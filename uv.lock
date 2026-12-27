@@ -424,6 +424,21 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/ab/c0/f91711a1feedb71759b65d9bdfac7a42ef0cb15b4051f156fd45a582b43d/dbt_core_experimental_parser-2.0.11.tar.gz", hash = "sha256:3ad5c7a65bae2f5dfab4dfe1f3a6a224a12ede18dbd5274cf56d1b4ad69c5cb8", size = 4730, upload-time = "2026-11-03T09:25:33.285Z" }
 
 [[package]]
+name = "dbt-duckdb"
+version = "1.12.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "dbt-adapters" },
+    { name = "dbt-common" },
+    { name = "dbt-core" },
+    { name = "duckdb" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/60/ad/fcdbf2068ed90b2e9f092b6dafc91a2d171cf535c3e60dfeb4d987047ec5/dbt_duckdb-1.12.0.tar.gz", hash = "sha256:9c036ce894c7018b292bf3b4ce8f966e063d876984259db55ff71f65df9a3137", size = 241147, upload-time = "2026-12-14T17:39:21.498Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ff/cf/452edc5b5ec33af68d7be342f07f59f74f40fed293a3587b64de15da1363/dbt_duckdb-1.12.0-py3-none-any.whl", hash = "sha256:dec5ae86a5e87d0939a64d7725aa4a909c85f037f6d53dc4f0979bd3c7a41ed8", size = 132987, upload-time = "2026-12-14T17:39:19.965Z" },
+]
+
+[[package]]
 name = "dbt-extractor"
 version = "0.6.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1147,6 +1162,7 @@ source = { editable = "." }
 dependencies = [
     { name = "dagster" },
     { name = "dbt-core" },
+    { name = "dbt-duckdb" },
     { name = "duckdb" },
     { name = "httpx" },
     { name = "loguru" },
@@ -1163,6 +1179,7 @@ dependencies = [
 requires-dist = [
     { name = "dagster", specifier = ">=1.13.30" },
     { name = "dbt-core", specifier = ">=1.12.7" },
+    { name = "dbt-duckdb", specifier = ">=1.12.0" },
     { name = "duckdb", specifier = ">=2.0.0" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "loguru", specifier = ">=0.8.0" },

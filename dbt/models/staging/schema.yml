@@ -1,0 +1,19 @@
+version: 2
+
+sources:
+  - name: raw
+    schema: raw
+    tables:
+      - name: invoice_lines
+
+
+models:
+  - name: stg_invoice_lines
+    columns:
+      - name: _ingest_id
+        tests:
+          - not_null
+          - unique
+      - name: invoice_no
+        tests:
+          - not_null
