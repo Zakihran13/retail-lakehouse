@@ -3,14 +3,6 @@ datasets:
   online_retail:
     files:
     - filename: sample.xlsx
-      hash: 5b2d98c26d7d9a3e1e505ceb9c0e5c099afcbafe6eed97ef72181f6c267ca456
-      ingested_at: '2026-11-25T09:28:10.648318+00:00'
-      rows: 20002
-    - filename: sample.xlsx
-      hash: 5b2d98c26d7d9a3e1e505ceb9c0e5c099afcbafe6eed97ef72181f6c267ca456
-      ingested_at: '2026-11-25T13:43:52.966265+00:00'
-      rows: 20002
-    - filename: sample.xlsx
-      hash: 5b2d98c26d7d9a3e1e505ceb9c0e5c099afcbafe6eed97ef72181f6c267ca456
-      ingested_at: '2026-11-25T14:22:25.240894+00:00'
+      hash: c9212834e1dd23336b5ff28ff80bbec8732293b12cc7fa04b43cbebd3924a880
+      ingested_at: '2026-12-28T09:55:17.666553+00:00'
       rows: 20002

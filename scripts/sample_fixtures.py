@@ -41,14 +41,14 @@ def add_file(
     file_hash: str,
     rows: int,
 ) -> None:
-    manifest["datasets"][dataset]["files"].append(
+    manifest["datasets"][dataset]["files"] = [
         {
             "filename": filename,
             "hash": file_hash,
             "ingested_at": datetime.now(timezone.utc).isoformat(),
             "rows": rows,
         }
-    )
+    ]
 
 
 def main():
