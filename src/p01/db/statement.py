@@ -7,3 +7,10 @@ INSERT = """
         ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, cast(? as json)
     );
 """
+
+
+LOAD_DATA_10 = """
+    select * from raw.invoice_lines
+    order by _ingest_id desc
+    limit 10;
+"""

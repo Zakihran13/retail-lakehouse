@@ -1,0 +1,8 @@
+version: 1
+datasets:
+  online_retail:
+    files:
+    - filename: sample.xlsx
+      hash: c9212834e1dd23336b5ff28ff80bbec8732293b12cc7fa04b43cbebd3924a880
+      ingested_at: '2026-12-28T09:55:17.666553+00:00'
+      rows: 20002

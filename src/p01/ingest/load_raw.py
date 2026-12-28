@@ -21,9 +21,11 @@ from loguru import logger
 import duckdb
 from openpyxl import load_workbook
 from p01.config import COLUMNS
-from p01.ingest.data.db_loader import load_schema
-from p01.ingest.data.statement import INSERT
+from p01.db.db_loader import load_schema
+from p01.db.statement import INSERT
 from p01.utils.helper import norm, text, required, local_ts
+from p01.utils.helper import record, count_rows
+from p01.db.function import load_data_10
 
 
 def iter_source_rows(path: Path) -> Iterator[tuple[str, int, dict[str, Any]]]:
@@ -44,7 +46,7 @@ def iter_source_rows(path: Path) -> Iterator[tuple[str, int, dict[str, Any]]]:
                             originals[index] = str(cell).strip()
                     if "invoice_no" not in columns.values():
                         columns.clear()
-                        originals.clear()  # title row above the real header
+                        originals.clear()
                     continue
                 if all(cell is None for cell in row):
                     continue
@@ -53,37 +55,6 @@ def iter_source_rows(path: Path) -> Iterator[tuple[str, int, dict[str, Any]]]:
                 }
     finally:
         workbook.close()
-
-
-def _record(
-    sheet: str,
-    row_no: int,
-    row: dict[str, Any],
-    workbook_hash: str,
-    ingested_at: datetime,
-) -> tuple[Any, ...]:
-    where = f"{sheet}!{row_no}"
-    return (
-        str(uuid.uuid4()),
-        workbook_hash,
-        sheet,
-        row_no,
-        ingested_at,
-        text(required(row, "invoice_no", where)),
-        text(required(row, "stock_code", where)),
-        local_ts(required(row, "invoice_ts_local", where), where),
-        int(required(row, "quantity", where)),
-        Decimal(str(required(row, "unit_price", where))),
-        text(row.get("customer_id")),
-        text(row.get("country")),
-        json.dumps(row, default=str),
-    )
-
-
-def _count(con: duckdb.DuckDBPyConnection) -> int:
-    result = con.execute("select count(*) from raw.invoice_lines").fetchone()
-    assert result is not None
-    return int(result[0])
 
 
 def load(source: Path, db_path: Path, batch_size: int = 5_000) -> tuple[int, int]:
@@ -98,11 +69,11 @@ def load(source: Path, db_path: Path, batch_size: int = 5_000) -> tuple[int, int
     try:
         logger.info("Checking schema and total data!")
         load_schema(con)
-        before = _count(con)
+        before = count_rows(con)
 
         batch: list[tuple[Any, ...]] = []
         for sheet, row_no, row in iter_source_rows(source):
-            batch.append(_record(sheet, row_no, row, workbook_hash, ingested_at))
+            batch.append(record(sheet, row_no, row, workbook_hash, ingested_at))
             if len(batch) >= batch_size:
                 con.executemany(INSERT, batch)
                 batch.clear()
@@ -110,9 +81,15 @@ def load(source: Path, db_path: Path, batch_size: int = 5_000) -> tuple[int, int
         if batch:
             con.executemany(INSERT, batch)
 
-        return _count(con) - before, _count(con)
+        # load 10 rows latest data
+        data_10 = load_data_10(db_path)
+
+        if not data_10.empty:
+            logger.info(f"\n{data_10.to_string(index=False)}")
+
+        return count_rows(con) - before, count_rows(con)
     except Exception as e:
-        logger.error(f"found error at {sheet}: {e}")
+        logger.error(f"found error: {e}")
     finally:
         con.close()
 

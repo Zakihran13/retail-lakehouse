@@ -1,0 +1,18 @@
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    DAGSTER_HOME=/opt/dagster/dagster_home
+
+WORKDIR /opt/dagster/app
+
+COPY . .
+
+RUN pip install --no-cache-dir dagster dagster-webserver dagster-postgres dagster-aws \
+    && if [ -f requirements.txt ]; then pip install --no-cache-dir -r requirements.txt; fi \
+    && if [ -f pyproject.toml ]; then pip install --no-cache-dir .; fi \
+    && mkdir -p "${DAGSTER_HOME}"
+
+EXPOSE 3000
+
+CMD ["dagster-webserver", "-h", "0.0.0.0", "-p", "3000"]
