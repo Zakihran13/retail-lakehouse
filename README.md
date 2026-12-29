@@ -52,6 +52,18 @@ uv run python -m p01.ingest.load_raw --source data/sample.xlsx --db data/retail.
 uv run python -m pytest tests/smoke -v
 ```
 
+To build and test the dbt models from either directory:
+
+```bash
+cd dbt && uv run dbt build
+# Or, from the repository root:
+uv run dbt build --project-dir dbt --profiles-dir dbt
+```
+
+Both use the repository's `data/retail.duckdb`. Set `DBT_DUCKDB_PATH` to
+override the database path; relative overrides are resolved from the current
+working directory.
+
 To regenerate the checked-in sample fixture from `data/online_retail_II.xlsx`:
 
 ```bash
@@ -65,3 +77,16 @@ source: numeric invoices, `C` cancellations, `A` debt adjustments, and any other
 letter prefixes. When the limit permits, each type is represented in every
 worksheet where it occurs; a limit too small for all workbook-wide types raises
 an error. The manifest records the resulting hash and data-row count.
+
+`uv run python scripts/load_fixtures.py` verifies the fixture against that
+manifest before opening the database. A checksum mismatch exits with status 1
+and reports both hashes without loading data. If the fixture changed
+intentionally, rerun `uv run python scripts/sample_fixtures.py` to update the
+manifest; otherwise restore the fixture or investigate the change.
+
+Raw ingestion uses the same checksum check for `sample.xlsx`. For other
+workbooks, set `P01_WORKBOOK_SHA256` or pass `--expected-sha256` to
+`uv run python -m p01.ingest.load_raw`; an explicit checksum takes precedence.
+Other workbooks without a configured checksum are still accepted, and their
+computed SHA-256 is recorded with each row. The manifest is also copied into
+the Docker images so the default fixture is checked there.

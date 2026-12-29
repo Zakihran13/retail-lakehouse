@@ -24,6 +24,7 @@ COPY --from=builder /app/.venv /app/.venv
 COPY --from=builder /app/src /app/src
 COPY data/ /app/data/
 COPY dbt/ /app/dbt/
+COPY tests/fixtures/MANIFEST.yaml /app/tests/fixtures/MANIFEST.yaml
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \

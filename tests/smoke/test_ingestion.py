@@ -1,5 +1,6 @@
 """Smoke test for the raw-data ingestion flow."""
 
+import hashlib
 from pathlib import Path
 from packaging.requirements import Requirement
 
@@ -46,7 +47,8 @@ def test_insert_sample_data():
 
     create_sample(sampla_path, sample_temp_path, sample_size=100)
 
-    inserted, total = load(sample_temp_path, db_path)
+    expected = hashlib.sha256(sample_temp_path.read_bytes()).hexdigest()
+    inserted, total = load(sample_temp_path, db_path, expected_sha256=expected)
 
     assert inserted > 0
     assert total > 0

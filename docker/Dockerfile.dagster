@@ -23,6 +23,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 COPY data/ ./data/
 COPY dbt/ ./dbt/
+COPY tests/fixtures/MANIFEST.yaml ./tests/fixtures/MANIFEST.yaml
 COPY docker/dagster.yaml /opt/dagster/home/dagster.yaml
 COPY docker/workspace.yaml /opt/dagster/config/workspace.yaml
 

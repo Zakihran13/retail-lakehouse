@@ -7,7 +7,6 @@ No dedupe, no timezone maths, no business keys - those are dbt's job.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import uuid
@@ -20,9 +19,15 @@ from loguru import logger
 
 import duckdb
 from openpyxl import load_workbook
-from p01.config import COLUMNS
+from p01.config import COLUMNS, config
 from p01.db.db_loader import load_schema
 from p01.db.statement import INSERT
+from p01.utils.checksum import (
+    FIXTURE_GUIDANCE,
+    ChecksumMismatchError,
+    manifest_checksum,
+    verify_checksum,
+)
 from p01.utils.helper import norm, text, required, local_ts
 from p01.utils.helper import record, count_rows
 from p01.db.function import load_data_10
@@ -57,11 +62,23 @@ def iter_source_rows(path: Path) -> Iterator[tuple[str, int, dict[str, Any]]]:
         workbook.close()
 
 
-def load(source: Path, db_path: Path, batch_size: int = 5_000) -> tuple[int, int]:
+def load(
+    source: Path,
+    db_path: Path,
+    batch_size: int = 5_000,
+    expected_sha256: str | None = None,
+) -> tuple[int, int]:
+    if expected_sha256 is not None:
+        workbook_hash = verify_checksum(source, expected_sha256)
+    elif source.name == config.sample_data_path.name:
+        expected = manifest_checksum(config.manifest_path, source.name)
+        workbook_hash = verify_checksum(source, expected, config.manifest_path, FIXTURE_GUIDANCE)
+    else:
+        workbook_hash = verify_checksum(source, config.workbook_sha or None, "P01_WORKBOOK_SHA256")
+
     logger.info(f"Checking Database at: {db_path}")
     db_path.parent.mkdir(parents=True, exist_ok=True)
 
-    workbook_hash = hashlib.sha256(source.read_bytes()).hexdigest()
     ingested_at = datetime.now(timezone.utc)
 
     logger.info(f"Connecting db at: {db_path}")
@@ -107,10 +124,15 @@ def main() -> int:
         type=Path,
         default=Path(os.environ.get("P01_DUCKDB_PATH", "data/retail.duckdb")),
     )
+    parser.add_argument("--expected-sha256", help="Expected SHA-256 for the source workbook.")
     args = parser.parse_args()
 
     logger.info("Starting Process!")
-    inserted, total = load(args.source, args.db)
+    try:
+        inserted, total = load(args.source, args.db, expected_sha256=args.expected_sha256)
+    except ChecksumMismatchError as error:
+        logger.error(str(error))
+        return 1
     print(f"inserted {inserted}, total {total}")
     return 0
 

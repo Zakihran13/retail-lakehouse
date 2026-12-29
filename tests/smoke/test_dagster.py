@@ -1,4 +1,5 @@
 from datetime import datetime
+import hashlib
 
 import duckdb
 import openpyxl
@@ -7,6 +8,7 @@ from dagster import DagsterInstance, materialize
 
 from p01.config import config
 from p01.definitions import defs, raw_invoice_lines
+from p01.utils.checksum import ChecksumMismatchError
 
 
 def test_dagster_exposes_ingestion_job():
@@ -26,6 +28,7 @@ def test_dagster_materializes_and_reloads_raw_invoices(tmp_path, monkeypatch):
 
     monkeypatch.setattr(config, "source_path", str(source))
     monkeypatch.setattr(config, "duckdb_path", str(database))
+    monkeypatch.setattr(config, "workbook_sha", hashlib.sha256(source.read_bytes()).hexdigest())
 
     with DagsterInstance.ephemeral() as instance:
         first = materialize([raw_invoice_lines], instance=instance)
@@ -46,3 +49,17 @@ def test_dagster_reports_ingestion_failure(tmp_path, monkeypatch):
     with DagsterInstance.ephemeral() as instance:
         with pytest.raises(FileNotFoundError):
             materialize([raw_invoice_lines], instance=instance)
+
+
+def test_dagster_reports_checksum_mismatch_without_opening_database(tmp_path, monkeypatch):
+    source = tmp_path / "retail.xlsx"
+    database = tmp_path / "retail.duckdb"
+    source.write_bytes(b"changed workbook")
+    monkeypatch.setattr(config, "source_path", str(source))
+    monkeypatch.setattr(config, "duckdb_path", str(database))
+    monkeypatch.setattr(config, "workbook_sha", "expected-hash")
+
+    with DagsterInstance.ephemeral() as instance:
+        with pytest.raises(ChecksumMismatchError):
+            materialize([raw_invoice_lines], instance=instance)
+    assert not database.exists()
