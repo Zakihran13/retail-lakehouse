@@ -42,7 +42,7 @@ class P01Config(BaseSettings):
     duckdb_threads: str = Field(default="", alias="P01_DUCKDB_THREADS")
     log_level: str = Field(default="", alias="P01_LOG_LEVEL")
 
-    model_config = SettingsConfigDict(env_file=".env", case_sensitive=True)
+    model_config = SettingsConfigDict(env_file=".env", case_sensitive=True, extra="ignore")
 
     def require_env(self, *names: str) -> None:
         missing = []

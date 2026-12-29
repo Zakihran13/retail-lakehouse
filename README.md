@@ -57,6 +57,10 @@ uv run python -m p01.ingest.load_raw --source data/sample.xlsx --db data/retail.
 uv run python -m pytest tests/smoke -v
 ```
 
+`make setup && make run` creates `.env` from the example if needed and runs
+ingestion with `P01_DUCKDB_PATH` (default `data/retail.duckdb`). The Make
+target requires that key and exits with status `2` when it is missing or blank.
+
 To build and test the dbt models from either directory:
 
 ```bash

@@ -12,7 +12,7 @@ Environment variables take precedence. The raw CLI also reads
 | Variable | Current behavior |
 | --- | --- |
 | `P01_SOURCE_PATH` | Dagster and raw CLI source override; default is the checked-in fixture |
-| `P01_DUCKDB_PATH` | Dagster and raw CLI database override; fallback is `data/retail.duckdb` |
+| `P01_DUCKDB_PATH` | Dagster and raw CLI database override; fallback is `data/retail.duckdb`; required by `make run` |
 | `P01_WORKBOOK_SHA256` | Expected checksum for non-fixture workbooks; raw CLI `--expected-sha256` takes precedence |
 | `P01_SOURCE_SHA256` | Described as a ZIP pin; download implementation is empty, so this is not currently checked |
 | `P01_SOURCE_URL` | Configured upstream URL; download implementation is empty |
@@ -37,7 +37,7 @@ project paths. For environments that require configuration, use repeatable
 `P01_*` settings may come from the process
 environment or `.env`; other keys are read from the process environment.
 Missing or blank values are reported by name and exit with status `2` before
-the database is opened. For example:
+the database is opened. `make run` always requires `P01_DUCKDB_PATH`. For example:
 
 ```bash
 uv run python scripts/load_fixtures.py --require-env P01_SOURCE_PATH --require-env P01_DUCKDB_PATH

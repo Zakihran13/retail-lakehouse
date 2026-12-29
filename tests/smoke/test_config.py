@@ -50,3 +50,11 @@ def test_require_env_accepts_known_dotenv_and_custom_process_values(tmp_path, mo
     settings = P01Config(_env_file=env_file)
 
     settings.require_env("P01_SOURCE_PATH", "CUSTOM_REQUIRED")
+
+
+def test_dotenv_ignores_compose_only_variables(tmp_path, monkeypatch):
+    monkeypatch.delenv("P01_DUCKDB_PATH", raising=False)
+    env_file = tmp_path / ".env"
+    env_file.write_text("DAGSTER_PORT=3000\nDAGSTER_POSTGRES_PASSWORD=local\n")
+
+    assert P01Config(_env_file=env_file).duckdb_path == ""

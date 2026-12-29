@@ -12,13 +12,8 @@ setup:
 	uv sync --frozen
 	docker build -t retail-lakehouse .
 run:
-	@set -a; \
-		. ./.env; \
-		mkdir -p "$$(dirname "$$P01_DUCKDB_PATH")"
-
 	uv run python -m p01.ingest.load_raw \
-		--source data/sample.xlsx \
-		--db data/retail.duckdb
+		--require-env P01_DUCKDB_PATH
 
 test:
 	uv pip check

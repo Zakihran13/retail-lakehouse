@@ -8,12 +8,8 @@ from __future__ import annotations
 
 import argparse
 import errno
-import json
-import os
-import uuid
 from collections.abc import Iterator
 from datetime import datetime, timezone
-from decimal import Decimal
 from pathlib import Path
 from typing import Any
 from zipfile import BadZipFile
@@ -31,8 +27,7 @@ from p01.utils.checksum import (
     manifest_checksum,
     verify_checksum,
 )
-from p01.utils.helper import norm, text, required, local_ts
-from p01.utils.helper import record, count_rows
+from p01.utils.helper import norm, record, count_rows
 from p01.db.function import load_data_10
 
 
@@ -161,7 +156,7 @@ def load(
         data_10 = load_data_10(db_path)
 
         if not data_10.empty:
-            logger.info(f"\n{data_10.to_string(index=False)}")
+            print(data_10.to_string(index=False))
 
         stage = "counting raw invoice lines after ingestion"
         return count_rows(con) - before, count_rows(con)
@@ -178,12 +173,12 @@ def main() -> int:
     parser.add_argument(
         "--source",
         type=Path,
-        default=Path(os.environ.get("P01_SOURCE_PATH", "data/sample.xlsx")),
+        default=Path(config.source_path or "data/sample.xlsx"),
     )
     parser.add_argument(
         "--db",
         type=Path,
-        default=Path(os.environ.get("P01_DUCKDB_PATH", "data/retail.duckdb")),
+        default=Path(config.duckdb_path or "data/retail.duckdb"),
     )
     parser.add_argument("--expected-sha256", help="Expected SHA-256 for the source workbook.")
     parser.add_argument("--batch-size", type=int, default=5_000, help="Rows per DuckDB insert (default: 5000).")

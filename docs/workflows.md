@@ -167,5 +167,7 @@ databases; no running PostgreSQL or Docker service is required for them.
 | `make run` | Sources `.env`, creates the configured DuckDB parent if needed, then runs ingestion with hard-coded `data/sample.xlsx` and `data/retail.duckdb` paths |
 | `make test` | Runs `uv pip check` and smoke tests, not the full test suite |
 
-Use the explicit Python command above when you need to override the Make
-target's fixed source or database paths.
+`make run` requires `P01_DUCKDB_PATH` in `.env` or the process environment.
+It uses `P01_SOURCE_PATH` when set and otherwise the checked-in fixture.
+The example environment defaults to `data/retail.duckdb` relative to the
+repository root; the containers use `/app/data/retail.duckdb` explicitly.
