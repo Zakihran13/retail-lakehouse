@@ -20,7 +20,7 @@ from loguru import logger
 import duckdb
 from openpyxl import load_workbook
 from p01.config import COLUMNS, config
-from p01.db.db_loader import load_schema
+from p01.db.db_loader import MissingDatabaseError, load_schema, prepare_database
 from p01.db.statement import INSERT
 from p01.utils.checksum import (
     FIXTURE_GUIDANCE,
@@ -67,6 +67,7 @@ def load(
     db_path: Path,
     batch_size: int = 5_000,
     expected_sha256: str | None = None,
+    create_db: bool = True,
 ) -> tuple[int, int]:
     if expected_sha256 is not None:
         workbook_hash = verify_checksum(source, expected_sha256)
@@ -77,7 +78,7 @@ def load(
         workbook_hash = verify_checksum(source, config.workbook_sha or None, "P01_WORKBOOK_SHA256")
 
     logger.info(f"Checking Database at: {db_path}")
-    db_path.parent.mkdir(parents=True, exist_ok=True)
+    prepare_database(db_path, create=create_db)
 
     ingested_at = datetime.now(timezone.utc)
 
@@ -125,12 +126,24 @@ def main() -> int:
         default=Path(os.environ.get("P01_DUCKDB_PATH", "data/retail.duckdb")),
     )
     parser.add_argument("--expected-sha256", help="Expected SHA-256 for the source workbook.")
+    database_creation = parser.add_mutually_exclusive_group()
+    database_creation.add_argument(
+        "--create-db", dest="create_db", action="store_true",
+        help="Create a missing DuckDB database and parent directories (default).",
+    )
+    database_creation.add_argument(
+        "--no-create-db", dest="create_db", action="store_false",
+        help="Fail if the DuckDB database does not already exist.",
+    )
+    parser.set_defaults(create_db=True)
     args = parser.parse_args()
 
     logger.info("Starting Process!")
     try:
-        inserted, total = load(args.source, args.db, expected_sha256=args.expected_sha256)
-    except ChecksumMismatchError as error:
+        inserted, total = load(
+            args.source, args.db, expected_sha256=args.expected_sha256, create_db=args.create_db
+        )
+    except (ChecksumMismatchError, MissingDatabaseError) as error:
         logger.error(str(error))
         return 1
     print(f"inserted {inserted}, total {total}")

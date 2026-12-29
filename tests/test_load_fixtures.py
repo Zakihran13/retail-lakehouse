@@ -1,10 +1,12 @@
 import hashlib
 from datetime import datetime
 
+import duckdb
 import openpyxl
 import pytest
 import yaml
 
+from p01.db.db_loader import MissingDatabaseError
 from p01.ingest import load_raw
 from p01.utils.checksum import ChecksumMismatchError
 from scripts import load_fixtures
@@ -142,6 +144,50 @@ def test_raw_checksum_mismatch_cli_exits_nonzero(fixture_paths, monkeypatch):
         "sys.argv",
         ["p01.ingest.load_raw", "--source", str(source), "--db", str(database),
          "--expected-sha256", "expected-hash"],
+    )
+
+    assert load_raw.main() == 1
+    assert not database.parent.exists()
+
+
+def test_raw_warns_before_creating_missing_database_and_parent(fixture_paths, monkeypatch):
+    source, _, database = fixture_paths
+    warnings = []
+    monkeypatch.setattr(load_raw.logger, "warning", warnings.append)
+
+    assert load_raw.load(source, database, expected_sha256=hashlib.sha256(source.read_bytes()).hexdigest()) == (1, 1)
+
+    assert database.is_file()
+    assert any(str(database.parent) in message and "creating it" in message for message in warnings)
+    assert any(str(database) in message and "creating a new database" in message for message in warnings)
+
+
+def test_raw_strict_mode_rejects_missing_database_without_creating_parent(fixture_paths):
+    source, _, database = fixture_paths
+
+    with pytest.raises(MissingDatabaseError) as error:
+        load_raw.load(source, database, expected_sha256=hashlib.sha256(source.read_bytes()).hexdigest(), create_db=False)
+
+    assert str(database) in str(error.value)
+    assert "--create-db" in str(error.value)
+    assert not database.parent.exists()
+
+
+def test_raw_strict_mode_accepts_existing_database(fixture_paths):
+    source, _, database = fixture_paths
+    expected = hashlib.sha256(source.read_bytes()).hexdigest()
+    database.parent.mkdir()
+    duckdb.connect(str(database)).close()
+
+    assert load_raw.load(source, database, expected_sha256=expected, create_db=False) == (1, 1)
+
+
+def test_raw_strict_cli_exits_nonzero_for_missing_database(fixture_paths, monkeypatch):
+    source, _, database = fixture_paths
+    monkeypatch.setattr(
+        "sys.argv",
+        ["p01.ingest.load_raw", "--source", str(source), "--db", str(database),
+         "--expected-sha256", hashlib.sha256(source.read_bytes()).hexdigest(), "--no-create-db"],
     )
 
     assert load_raw.main() == 1

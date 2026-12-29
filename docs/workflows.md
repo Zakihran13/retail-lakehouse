@@ -36,6 +36,18 @@ workbook is safe: the same workbook hash, sheet, and row are ignored on
 subsequent runs. The loader also prints a preview of up to ten raw rows.
 Run ingestion before dbt so `raw.invoice_lines` exists.
 
+If the database is missing, ingestion logs a warning and creates it, along
+with missing parent directories. To require an existing database instead:
+
+```bash
+uv run python -m p01.ingest.load_raw \
+  --source data/sample.xlsx --db data/retail.duckdb --no-create-db
+```
+
+`--create-db` explicitly selects the default behavior. Strict mode exits with
+status `1` before creating a file or parent directories when the database is
+missing.
+
 To exercise the fixture-specific debug script instead:
 
 ```bash

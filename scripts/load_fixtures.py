@@ -7,7 +7,7 @@ import duckdb
 from openpyxl import load_workbook
 
 from p01.config import COLUMNS, config
-from p01.db.db_loader import load_schema
+from p01.db.db_loader import load_schema, prepare_database
 from p01.db.statement import INSERT
 from p01.utils.checksum import (
     FIXTURE_GUIDANCE,
@@ -62,7 +62,7 @@ def load(source_path: Path, db_path: Path, batch_size: int = 5_000):
 
     logger.info(f"checking Database path at: {db_path}")
     database_existed = db_path.exists()
-    db_path.parent.mkdir(parents=True, exist_ok=True)
+    prepare_database(db_path)
     logger.info("connecting to Database")
     con = duckdb.connect(str(db_path))
 

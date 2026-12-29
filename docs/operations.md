@@ -91,6 +91,11 @@ interactive connections closed before starting another process. For a
 read-only inspection, open the database with `read_only=True` if another
 process is not holding an incompatible lock.
 
+Raw ingestion warns when it creates a missing database or parent directory.
+Use `--no-create-db` to fail explicitly when the database does not exist
+instead of silently initializing a new one. The CLI exits with status `1`
+and does not create the database or parent directories in strict mode.
+
 ### The Dagster UI cannot reach user code
 
 Check `docker compose ps` and
