@@ -27,7 +27,7 @@ called out; it is not an undocumented feature.
 | Path | Purpose |
 | --- | --- |
 | [src/__init__.py](../src/__init__.py) | Empty package marker |
-| [src/p01/__init__.py](../src/p01/__init__.py) | `main()` prints a greeting; the `p01` console entry point is a placeholder |
+| [src/p01/__init__.py](../src/p01/__init__.py) | Package marker |
 | [src/p01/config.py](../src/p01/config.py) | Settings, column aliases, and default project paths |
 | [src/p01/definitions.py](../src/p01/definitions.py) | `raw_invoice_lines` asset, `ingest_retail` job, and Dagster definitions |
 | [src/p01/ingest/load_raw.py](../src/p01/ingest/load_raw.py) | Main workbook-to-DuckDB ingestion and CLI |
@@ -38,7 +38,7 @@ called out; it is not an undocumented feature.
 | [src/p01/db/function.py](../src/p01/db/function.py) | Fetches up to ten raw rows into pandas |
 | [src/p01/utils/helper.py](../src/p01/utils/helper.py) | Header normalization, value conversion, provenance/row mapping, and row count |
 | [src/p01/utils/checksum.py](../src/p01/utils/checksum.py) | Manifest lookup, SHA-256 verification, and shared mismatch exception |
-| [src/p01/main.py](../src/p01/main.py) | Empty; separate from `src/p01/__init__.py` and not the ingestion entry point |
+| [src/p01/main.py](../src/p01/main.py) | Console entry point; delegates to the raw ingestion CLI |
 
 ## `data/` and `scripts/`: fixtures
 

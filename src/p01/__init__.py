@@ -1,2 +1,1 @@
-def main() -> None:
-    print("Hello from retail-lakehouse!")
+"""Retail lakehouse package."""

@@ -5,7 +5,7 @@ from typing import Any
 import json
 import uuid
 from datetime import datetime
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Any
 import duckdb
 
@@ -28,10 +28,41 @@ def required(row: dict[str, Any], key: str, where: str) -> Any:
     return row[key]
 
 
+def required_text(value: object, key: str, where: str) -> str:
+    result = text(value)
+    if result is None:
+        raise ValueError(f"{where}: missing required field {key!r}")
+    return result
+
+
+def integer_field(value: object, key: str, where: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, (str, int, float, Decimal)):
+        raise ValueError(f"{where}: invalid {key} {value!r}; expected an integer")
+    try:
+        result = int(value)
+    except (TypeError, ValueError, OverflowError) as error:
+        raise ValueError(f"{where}: invalid {key} {value!r}; expected an integer") from error
+    if isinstance(value, (float, Decimal)) and value != result:
+        raise ValueError(f"{where}: invalid {key} {value!r}; expected an integer")
+    return result
+
+
+def decimal_field(value: object, key: str, where: str) -> Decimal:
+    try:
+        result = Decimal(str(value))
+    except (InvalidOperation, ValueError) as error:
+        raise ValueError(f"{where}: invalid {key} {value!r}; expected a decimal number") from error
+    if not result.is_finite():
+        raise ValueError(f"{where}: invalid {key} {value!r}; expected a finite decimal number")
+    return result
+
+
 def local_ts(value: object, where: str) -> datetime:
     if isinstance(value, datetime):
         return value.replace(tzinfo=None)  # keep wall time; UTC happens in dbt
-    raise ValueError(f"{where}: expected a date, got {type(value).__name__}={value!r}")
+    raise ValueError(
+        f"{where}: invalid invoice_ts_local {value!r}; expected a date, got {type(value).__name__}"
+    )
 
 
 def record(
@@ -48,11 +79,11 @@ def record(
         sheet,
         row_no,
         ingested_at,
-        text(required(row, "invoice_no", where)),
-        text(required(row, "stock_code", where)),
+        required_text(required(row, "invoice_no", where), "invoice_no", where),
+        required_text(required(row, "stock_code", where), "stock_code", where),
         local_ts(required(row, "invoice_ts_local", where), where),
-        int(required(row, "quantity", where)),
-        Decimal(str(required(row, "unit_price", where))),
+        integer_field(required(row, "quantity", where), "quantity", where),
+        decimal_field(required(row, "unit_price", where), "unit_price", where),
         text(row.get("customer_id")),
         text(row.get("country")),
         json.dumps(row, default=str),

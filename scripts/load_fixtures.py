@@ -1,3 +1,5 @@
+import argparse
+import sys
 from pathlib import Path
 from collections.abc import Iterator
 from datetime import datetime, timezone
@@ -6,7 +8,7 @@ from loguru import logger
 import duckdb
 from openpyxl import load_workbook
 
-from p01.config import COLUMNS, config
+from p01.config import COLUMNS, MissingEnvironmentError, config
 from p01.db.db_loader import load_schema, prepare_database
 from p01.db.statement import INSERT
 from p01.utils.checksum import (
@@ -90,9 +92,21 @@ def load(source_path: Path, db_path: Path, batch_size: int = 5_000):
             db_path.unlink(missing_ok=True)
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Verify and load the fixture into a temporary database.")
+    parser.add_argument("--source", type=Path, help="Override the checked-in fixture path.")
+    parser.add_argument("--db", type=Path, help="Override the temporary DuckDB path.")
+    parser.add_argument(
+        "--require-env", action="append", default=[], metavar="KEY",
+        help="Require an environment variable; repeat for multiple keys (missing: exit 2).",
+    )
+    args = parser.parse_args(argv if argv is not None else [])
     try:
-        load(config.sample_data_path, config.temp_db_path)
+        config.require_env(*args.require_env)
+        load(args.source or config.sample_data_path, args.db or config.temp_db_path)
+    except MissingEnvironmentError as error:
+        logger.error(str(error))
+        return 2
     except FixtureChecksumError as error:
         logger.error(str(error))
         return 1
@@ -100,4 +114,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))

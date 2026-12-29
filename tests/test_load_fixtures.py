@@ -84,6 +84,30 @@ def test_missing_manifest_checksum_is_explicit(fixture_paths):
     assert not database.exists()
 
 
+def test_fixture_cli_missing_required_env_exits_two_before_loading(fixture_paths, monkeypatch):
+    _, _, database = fixture_paths
+    monkeypatch.delenv("P01_SOURCE_PATH", raising=False)
+    monkeypatch.setattr(load_fixtures.config, "source_path", "")
+    messages = []
+    monkeypatch.setattr(load_fixtures.logger, "error", messages.append)
+
+    assert load_fixtures.main(["--require-env", "P01_SOURCE_PATH"]) == 2
+    assert messages == ["Missing required environment variable(s): P01_SOURCE_PATH"]
+    assert not database.parent.exists()
+
+
+def test_fixture_cli_required_env_passes_with_overrides(fixture_paths, monkeypatch):
+    source, manifest, database = fixture_paths
+    write_manifest(manifest, hashlib.sha256(source.read_bytes()).hexdigest())
+    monkeypatch.setenv("FIXTURE_READY", "yes")
+    override = database.parent / "override.duckdb"
+
+    assert load_fixtures.main([
+        "--source", str(source), "--db", str(override), "--require-env", "FIXTURE_READY",
+    ]) == 0
+    assert not override.exists()
+
+
 def test_raw_and_fixture_share_the_same_checksum_error(fixture_paths):
     source, manifest, database = fixture_paths
     write_manifest(manifest, "expected-hash")
@@ -191,4 +215,107 @@ def test_raw_strict_cli_exits_nonzero_for_missing_database(fixture_paths, monkey
     )
 
     assert load_raw.main() == 1
+    assert not database.parent.exists()
+
+
+@pytest.mark.parametrize(
+    ("column", "invalid", "field"),
+    [(4, "bad-quantity", "quantity"), (5, "bad-price", "unit_price"),
+     (3, "bad-date", "invoice_ts_local"), (1, "", "invoice_no")],
+)
+def test_raw_row_errors_report_workbook_database_sheet_row_and_field(
+    fixture_paths, column, invalid, field
+):
+    source, _, database = fixture_paths
+    workbook = openpyxl.load_workbook(source)
+    sheet = workbook.active
+    sheet.title = "BadSheet"
+    sheet.cell(2, column, invalid)
+    workbook.save(source)
+    workbook.close()
+    expected = hashlib.sha256(source.read_bytes()).hexdigest()
+
+    with pytest.raises(load_raw.RowValidationError) as error:
+        load_raw.load(source, database, expected_sha256=expected)
+
+    message = str(error.value)
+    assert str(source) in message
+    assert str(database) in message
+    assert "BadSheet!2" in message
+    assert field in message
+    assert error.value.sheet == "BadSheet"
+    assert error.value.row_no == 2
+    assert isinstance(error.value.__cause__, ValueError)
+
+
+def test_raw_invalid_workbook_reports_stage_and_original_error(fixture_paths):
+    source, _, database = fixture_paths
+    source.write_bytes(b"not an Excel workbook")
+    expected = hashlib.sha256(source.read_bytes()).hexdigest()
+
+    with pytest.raises(load_raw.IngestionError) as error:
+        load_raw.load(source, database, expected_sha256=expected)
+
+    assert "reading the workbook" in str(error.value)
+    assert str(source) in str(error.value)
+    assert str(database) in str(error.value)
+    assert error.value.__cause__ is not None
+
+
+def test_raw_database_error_reports_path_and_operation(fixture_paths):
+    source, _, database = fixture_paths
+    database.parent.mkdir()
+    database.write_bytes(b"not a DuckDB database")
+    expected = hashlib.sha256(source.read_bytes()).hexdigest()
+
+    with pytest.raises(load_raw.IngestionError) as error:
+        load_raw.load(source, database, expected_sha256=expected)
+
+    assert "connecting to DuckDB" in str(error.value)
+    assert str(database) in str(error.value)
+    assert isinstance(error.value.__cause__, duckdb.Error)
+    assert database.read_bytes() == b"not a DuckDB database"
+
+
+def test_raw_cli_logs_row_error_without_traceback(fixture_paths, monkeypatch):
+    source, _, database = fixture_paths
+    workbook = openpyxl.load_workbook(source)
+    workbook.active.cell(2, 4, "bad-quantity")
+    workbook.save(source)
+    workbook.close()
+    expected = hashlib.sha256(source.read_bytes()).hexdigest()
+    monkeypatch.setattr(
+        "sys.argv",
+        ["p01.ingest.load_raw", "--source", str(source), "--db", str(database),
+         "--expected-sha256", expected],
+    )
+    messages = []
+    monkeypatch.setattr(load_raw.logger, "error", messages.append)
+
+    assert load_raw.main() == 1
+    assert len(messages) == 1
+    assert "quantity" in messages[0]
+    assert "bad-quantity" in messages[0]
+    assert "Traceback" not in messages[0]
+
+
+def test_raw_batch_error_reports_operation_and_last_source_row(fixture_paths, monkeypatch):
+    source, _, database = fixture_paths
+    expected = hashlib.sha256(source.read_bytes()).hexdigest()
+    monkeypatch.setattr(load_raw, "INSERT", "insert into missing_table values (1)")
+
+    with pytest.raises(load_raw.IngestionError) as error:
+        load_raw.load(source, database, batch_size=1, expected_sha256=expected)
+
+    assert "inserting a batch of 1 rows ending at Sheet!2" in str(error.value)
+    assert str(database) in str(error.value)
+    assert isinstance(error.value.__cause__, duckdb.Error)
+
+
+def test_raw_cli_missing_required_env_exits_two(fixture_paths, monkeypatch):
+    _, _, database = fixture_paths
+    monkeypatch.delenv("CUSTOM_REQUIRED", raising=False)
+    monkeypatch.setattr("sys.argv", ["p01.ingest.load_raw", "--require-env", "CUSTOM_REQUIRED"])
+
+    assert load_raw.main() == 2
     assert not database.parent.exists()

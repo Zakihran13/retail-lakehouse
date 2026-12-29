@@ -1,6 +1,14 @@
+import os
 from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import Field
+
+
+class MissingEnvironmentError(ValueError):
+    def __init__(self, names: list[str]):
+        self.names = names
+        super().__init__(f"Missing required environment variable(s): {', '.join(names)}")
+
 
 # source header -> typed column; keys are normalised (lowercase, single-spaced)
 COLUMNS = {
@@ -35,6 +43,17 @@ class P01Config(BaseSettings):
     log_level: str = Field(default="", alias="P01_LOG_LEVEL")
 
     model_config = SettingsConfigDict(env_file=".env", case_sensitive=True)
+
+    def require_env(self, *names: str) -> None:
+        missing = []
+        fields = {field.alias: name for name, field in type(self).model_fields.items() if field.alias}
+        for name in dict.fromkeys(names):
+            field = fields.get(name)
+            value = os.environ[name] if name in os.environ else getattr(self, field) if field else None
+            if value is None or isinstance(value, str) and not value.strip():
+                missing.append(name)
+        if missing:
+            raise MissingEnvironmentError(missing)
 
     @property
     def project_root(self) -> Path:

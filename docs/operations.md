@@ -31,6 +31,22 @@ service environment or run the standalone image with `-e P01_WORKBOOK_SHA256=...
 The checked-in `sample.xlsx` always uses its manifest unless an explicit
 raw-loader checksum is provided.
 
+The fixture script needs no environment variables by default: it uses fixed
+project paths. For environments that require configuration, use repeatable
+`--require-env KEY` checks on the fixture script or raw ingestion CLI. Known
+`P01_*` settings may come from the process
+environment or `.env`; other keys are read from the process environment.
+Missing or blank values are reported by name and exit with status `2` before
+the database is opened. For example:
+
+```bash
+uv run python scripts/load_fixtures.py --require-env P01_SOURCE_PATH --require-env P01_DUCKDB_PATH
+```
+
+These checks do not change the fixture script's default paths. To use those
+values as overrides, pass `--source` and `--db` explicitly, for example
+`--source "$P01_SOURCE_PATH" --db "$P01_DUCKDB_PATH"` after the checks.
+
 ## Persistence and cleanup
 
 - `data/` is a bind mount in Compose. `data/retail.duckdb` remains on the host
@@ -64,6 +80,17 @@ Dagster propagates the error as an asset failure.
 
 The checksum is not a security signature; it is an integrity check against
 the value you chose to trust.
+
+### Raw ingestion reports a row or database error
+
+Raw ingestion identifies the operation and workbook in failures. Row errors
+also report the worksheet and one-based Excel row (for example, `Year
+2009-2010!2`), the field, and the invalid value when available. Database
+errors identify the DuckDB path and whether initialization, connection, or a
+batch insert failed. The CLI exits with status `1`; the underlying exception
+is preserved for callers and Dagster. If a batch has already been written,
+the failure does not undo those earlier batches; rerunning after correcting
+the input skips previously inserted workbook/sheet/row combinations.
 
 ### dbt cannot find `raw.invoice_lines`
 
@@ -103,9 +130,8 @@ Check `docker compose ps` and
 `user_code:4000`, and the user-code server must start before the webserver
 is healthy. PostgreSQL must also become healthy.
 
-### The project command does not ingest
+### Which project command runs ingestion?
 
-`uv run p01` currently prints a greeting; it is not the ingestion CLI. Use
-`uv run python -m p01.ingest.load_raw` instead. `scripts/load_fixtures.py`
-is a separate debug workflow and does not populate the default retail
-database.
+`uv run p01` and `uv run python -m p01.ingest.load_raw` run the same
+ingestion CLI. `scripts/load_fixtures.py` is a separate debug workflow and
+does not populate the default retail database.

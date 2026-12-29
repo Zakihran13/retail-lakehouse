@@ -51,6 +51,8 @@ For local Python development:
 
 ```bash
 uv sync --frozen
+uv run p01 --source data/sample.xlsx --db data/retail.duckdb
+# Equivalent module invocation:
 uv run python -m p01.ingest.load_raw --source data/sample.xlsx --db data/retail.duckdb
 uv run python -m pytest tests/smoke -v
 ```
