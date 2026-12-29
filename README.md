@@ -1,5 +1,8 @@
 # Retail lakehouse
 
+For the project guide, architecture, data model, and troubleshooting, start at
+the [documentation index](docs/README.md).
+
 ## Run with Docker Compose
 
 Build and start the Dagster webserver, user-code server, daemon and PostgreSQL:
