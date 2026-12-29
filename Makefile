@@ -16,7 +16,7 @@ run:
 		. ./.env; \
 		mkdir -p "$$(dirname "$$P01_DUCKDB_PATH")"
 
-	uv run python -m src.p01.ingest.load_raw \
+	uv run python -m p01.ingest.load_raw \
 		--source data/sample.xlsx \
 		--db data/retail.duckdb
 

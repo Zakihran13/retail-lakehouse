@@ -88,15 +88,20 @@ def load(source: Path, db_path: Path, batch_size: int = 5_000) -> tuple[int, int
             logger.info(f"\n{data_10.to_string(index=False)}")
 
         return count_rows(con) - before, count_rows(con)
-    except Exception as e:
-        logger.error(f"found error: {e}")
+    except Exception:
+        logger.exception("Failed to load raw invoice lines")
+        raise
     finally:
         con.close()
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(prog="p01.ingest.load_raw")
-    parser.add_argument("--source", type=Path, required=True)
+    parser.add_argument(
+        "--source",
+        type=Path,
+        default=Path(os.environ.get("P01_SOURCE_PATH", "data/sample.xlsx")),
+    )
     parser.add_argument(
         "--db",
         type=Path,

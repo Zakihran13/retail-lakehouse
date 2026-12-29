@@ -1,0 +1,16 @@
+.git
+.venv
+.pytest_cache
+.ruff_cache
+__pycache__
+*.py[cod]
+.env
+.env.*
+!.env.example
+data/*.duckdb
+data/*.duckdb.wal
+data/debug/
+data/online_retail_II.xlsx
+dbt/target/
+dbt/logs/
+dbt/.user.yml

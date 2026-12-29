@@ -1,0 +1,53 @@
+# Retail lakehouse
+
+## Run with Docker Compose
+
+Build and start the Dagster webserver, user-code server, daemon and PostgreSQL:
+
+```bash
+docker compose up --build -d
+docker compose ps
+docker compose logs -f webserver user_code daemon
+```
+
+Open <http://localhost:3000>, select **ingest_retail** and launch a run to load
+`data/sample.xlsx` into `data/retail.duckdb`. The job is manual; no schedule is
+configured. PostgreSQL stores Dagster metadata, while DuckDB holds retail data.
+The `data` directory is bind-mounted so DuckDB persists on the host; the
+`postgres_data` and `dagster_home` named volumes store Dagster state. The
+webserver, daemon and user-code server all use the same Python 3.12 project
+environment; the daemon coordinates queued runs and the user-code server
+starts run workers using that environment.
+
+To run ingestion directly without Dagster:
+
+```bash
+docker compose run --build --rm ingest
+```
+
+The standalone image can also be built and run directly:
+
+```bash
+docker build -t retail-lakehouse .
+docker run --rm -v "$PWD/data:/app/data" retail-lakehouse
+```
+
+To use another workbook, set `RETAIL_SOURCE_PATH` for Compose or
+`P01_SOURCE_PATH` in the standalone image's environment (or pass
+`--source /app/data/your.xlsx` to the standalone ingestion command). The
+default Compose path is `/app/data/sample.xlsx`; `RETAIL_DUCKDB_PATH` overrides
+the Compose database path. The PostgreSQL port is not published; the UI binds
+to localhost. `DAGSTER_PORT` changes the local UI port and
+`DAGSTER_POSTGRES_PASSWORD` changes the local development database password.
+Set a unique password before first startup; changing it afterward does not
+change an existing PostgreSQL volume's password. `docker compose down` retains
+the data; `docker compose down -v` deletes the named volumes, including Dagster
+metadata.
+
+For local Python development:
+
+```bash
+uv sync --frozen
+uv run python -m p01.ingest.load_raw --source data/sample.xlsx --db data/retail.duckdb
+uv run python -m pytest tests/smoke -v
+```
