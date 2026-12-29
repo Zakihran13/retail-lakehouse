@@ -51,3 +51,17 @@ uv sync --frozen
 uv run python -m p01.ingest.load_raw --source data/sample.xlsx --db data/retail.duckdb
 uv run python -m pytest tests/smoke -v
 ```
+
+To regenerate the checked-in sample fixture from `data/online_retail_II.xlsx`:
+
+```bash
+uv run python data/sample.py
+uv run python scripts/sample_fixtures.py
+```
+
+Sampling defaults to 10,000 data rows across all worksheets (headers do not
+count), using a fixed seed. It preserves all invoice-code types found in the
+source: numeric invoices, `C` cancellations, `A` debt adjustments, and any other
+letter prefixes. When the limit permits, each type is represented in every
+worksheet where it occurs; a limit too small for all workbook-wide types raises
+an error. The manifest records the resulting hash and data-row count.

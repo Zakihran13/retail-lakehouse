@@ -1,4 +1,3 @@
-import pandas as pd
 import hashlib
 import yaml
 from pathlib import Path
@@ -8,17 +7,21 @@ from loguru import logger
 
 from p01.config import config
 
-def hash_excel_content(path: Path) -> str:
+def hash_excel_content(path: Path) -> tuple[str, int]:
     logger.info("extracting workbook hash")
-    row_num = 0
-    
-    workbook = openpyxl.load_workbook(path)
     workbook_hash = hashlib.sha256(path.read_bytes()).hexdigest()
     logger.info(f"workbook hash extracted: {workbook_hash}")
 
     logger.info("counting workbook total rows data")
-    for sheet in workbook:
-        row_num += sheet.max_row
+    row_num = 0
+    workbook = openpyxl.load_workbook(path, read_only=True, data_only=True)
+    try:
+        for sheet in workbook:
+            rows = sheet.iter_rows(values_only=True)
+            next(rows, None)
+            row_num += sum(any(value is not None for value in row) for row in rows)
+    finally:
+        workbook.close()
     logger.info(f"total data counted: {row_num}")
 
     return workbook_hash, row_num

@@ -3,6 +3,6 @@ datasets:
   online_retail:
     files:
     - filename: sample.xlsx
-      hash: c9212834e1dd23336b5ff28ff80bbec8732293b12cc7fa04b43cbebd3924a880
-      ingested_at: '2026-12-28T09:55:17.666553+00:00'
-      rows: 20002
+      hash: 1e9b9db72bd617849d4ccd9b7ff8b97a911ad60d6f3443af63cf852dc5b4c469
+      ingested_at: '2026-12-29T09:14:39.620307+00:00'
+      rows: 10000

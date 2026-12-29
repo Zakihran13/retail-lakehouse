@@ -27,9 +27,6 @@ def load_manifest() -> dict:
     )
 
 
-# load_manifest()
-
-
 def iter_source_rows(path: Path) -> Iterator[tuple[str, int, dict[str, Any]]]:
     logger.info(f"load the workbook at: {path}")
     workbook = load_workbook(path, read_only=True, data_only=True)
