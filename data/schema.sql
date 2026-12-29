@@ -1,4 +1,5 @@
 create schema if not exists raw;
+create schema if not exists ops;
 
 create table if not exists raw.invoice_lines (
   _ingest_id          uuid primary key,
@@ -18,3 +19,16 @@ create table if not exists raw.invoice_lines (
 );
 create index if not exists raw_invoice_no_idx on raw.invoice_lines (invoice_no);
 create index if not exists raw_invoice_ts_idx on raw.invoice_lines (invoice_ts_local);
+
+
+create table if not exists ops.ingest_manifest (
+  delivery_id         uuid primary key,
+  workbook_sha256     varchar(64) not null,
+  source_sheet        varchar not null,
+  row_count           integer not null,
+  status              varchar not null,
+  started_at          timestamp not null,
+  finished_at         timestamp not null,
+  error               varchar
+);
+create index if not exists ops_ingest_manifest_unique on ops.ingest_manifest (workbook_sha256, source_sheet);
