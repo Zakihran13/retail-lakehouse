@@ -34,7 +34,10 @@ warehouse and is not used by the Python raw loader or dbt.
   streams rows in batches, and returns `(inserted, total)`.
 - [helper.py](../src/p01/utils/helper.py) converts values to the raw table's
   types and builds provenance; [statement.py](../src/p01/db/statement.py)
-  contains the insert and preview SQL.
+  contains the insert and preview SQL. The loader sends one bulk DuckDB
+  statement per batch (5,000 rows by default), rather than one database call
+  per row; the raw CLI exposes `--batch-size` for tuning. It ignores only
+  conflicts on the workbook hash, sheet, and row, not unrelated constraints.
 - [checksum.py](../src/p01/utils/checksum.py) holds the shared checksum
   exception and verification code. A mismatch stops ingestion before the
   database is opened.

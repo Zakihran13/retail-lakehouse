@@ -23,7 +23,7 @@ import duckdb
 from openpyxl import load_workbook
 from openpyxl.utils.exceptions import InvalidFileException
 from p01.config import COLUMNS, MissingEnvironmentError, config
-from p01.db.db_loader import MissingDatabaseError, load_schema, prepare_database
+from p01.db.db_loader import MissingDatabaseError, insert_batch, load_schema, prepare_database
 from p01.db.statement import INSERT
 from p01.utils.checksum import (
     FIXTURE_GUIDANCE,
@@ -94,6 +94,8 @@ def load(
     expected_sha256: str | None = None,
     create_db: bool = True,
 ) -> tuple[int, int]:
+    if batch_size < 1:
+        raise ValueError("batch_size must be at least 1")
     if not source.exists():
         raise FileNotFoundError(errno.ENOENT, "Workbook not found; check --source or P01_SOURCE_PATH", str(source))
 
@@ -146,13 +148,13 @@ def load(
 
             if len(batch) >= batch_size:
                 stage = f"inserting a batch of {len(batch)} rows ending at {last_location}"
-                con.executemany(INSERT, batch)
+                insert_batch(con, batch, INSERT)
                 batch.clear()
             stage = "reading the workbook"
 
         if batch:
             stage = f"inserting a batch of {len(batch)} rows ending at {last_location}"
-            con.executemany(INSERT, batch)
+            insert_batch(con, batch, INSERT)
 
         # load 10 rows latest data
         stage = "fetching the raw preview"
@@ -184,6 +186,7 @@ def main() -> int:
         default=Path(os.environ.get("P01_DUCKDB_PATH", "data/retail.duckdb")),
     )
     parser.add_argument("--expected-sha256", help="Expected SHA-256 for the source workbook.")
+    parser.add_argument("--batch-size", type=int, default=5_000, help="Rows per DuckDB insert (default: 5000).")
     parser.add_argument(
         "--require-env", action="append", default=[], metavar="KEY",
         help="Require an environment variable; repeat for multiple keys (missing: exit 2).",
@@ -199,12 +202,15 @@ def main() -> int:
     )
     parser.set_defaults(create_db=True)
     args = parser.parse_args()
+    if args.batch_size < 1:
+        parser.error("--batch-size must be at least 1")
 
     logger.info("Starting Process!")
     try:
         config.require_env(*args.require_env)
         inserted, total = load(
-            args.source, args.db, expected_sha256=args.expected_sha256, create_db=args.create_db
+            args.source, args.db, batch_size=args.batch_size,
+            expected_sha256=args.expected_sha256, create_db=args.create_db,
         )
     except MissingEnvironmentError as error:
         logger.error(str(error))

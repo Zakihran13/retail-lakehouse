@@ -1,5 +1,8 @@
 import hashlib
+import uuid
 from datetime import datetime
+from decimal import Decimal
+from unittest.mock import Mock
 
 import duckdb
 import openpyxl
@@ -7,6 +10,7 @@ import pytest
 import yaml
 
 from p01.db.db_loader import MissingDatabaseError
+from p01.db.db_loader import insert_batch
 from p01.ingest import load_raw
 from p01.utils.checksum import ChecksumMismatchError
 from scripts import load_fixtures
@@ -310,6 +314,63 @@ def test_raw_batch_error_reports_operation_and_last_source_row(fixture_paths, mo
     assert "inserting a batch of 1 rows ending at Sheet!2" in str(error.value)
     assert str(database) in str(error.value)
     assert isinstance(error.value.__cause__, duckdb.Error)
+
+
+def test_bulk_insert_uses_one_statement_and_preserves_column_order():
+    client = Mock()
+    rows = [(1, "a", None), (2, "b", "c")]
+    rows = [row + (None,) * 10 for row in rows]
+
+    insert_batch(client, rows, "bulk statement")
+
+    client.execute.assert_called_once_with(
+        "bulk statement", [[1, 2], ["a", "b"], [None, "c"], *([[None, None]] * 10)]
+    )
+    client.executemany.assert_not_called()
+
+
+def test_raw_bulk_batches_are_idempotent_and_keep_nullable_fields(fixture_paths):
+    source, _, database = fixture_paths
+    workbook = openpyxl.load_workbook(source)
+    sheet = workbook.active
+    sheet.append((101, "SKU2", datetime(2024, 1, 2), 2, 3.5))
+    sheet.append((102, "SKU3", datetime(2024, 1, 3), 3, 4.5))
+    workbook.save(source)
+    workbook.close()
+    expected = hashlib.sha256(source.read_bytes()).hexdigest()
+
+    assert load_raw.load(source, database, batch_size=2, expected_sha256=expected) == (3, 3)
+    assert load_raw.load(source, database, batch_size=2, expected_sha256=expected) == (0, 3)
+    with duckdb.connect(str(database), read_only=True) as connection:
+        assert connection.execute(
+            "select invoice_no, stock_code, quantity, unit_price, customer_id, country "
+            "from raw.invoice_lines order by invoice_no"
+        ).fetchall() == [
+            ("100", "SKU", 1, Decimal("2.5000"), None, None),
+            ("101", "SKU2", 2, Decimal("3.5000"), None, None),
+            ("102", "SKU3", 3, Decimal("4.5000"), None, None),
+        ]
+
+
+def test_raw_rejects_invalid_batch_size(fixture_paths):
+    source, _, database = fixture_paths
+
+    with pytest.raises(ValueError, match="batch_size must be at least 1"):
+        load_raw.load(source, database, batch_size=0)
+    assert not database.parent.exists()
+
+
+def test_bulk_insert_does_not_ignore_other_constraint_failures(fixture_paths):
+    _, _, database = fixture_paths
+    database.parent.mkdir()
+    with duckdb.connect(str(database)) as connection:
+        load_raw.load_schema(connection)
+        row = (
+            str(uuid.uuid4()), "hash", "Sheet", 1, datetime(2024, 1, 1),
+            "100", "SKU", datetime(2024, 1, 1), None, Decimal("2.5"), None, None, "{}",
+        )
+        with pytest.raises(duckdb.ConstraintException):
+            insert_batch(connection, [row])
 
 
 def test_raw_cli_missing_required_env_exits_two(fixture_paths, monkeypatch):

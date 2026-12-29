@@ -50,11 +50,12 @@ Defined in [data/schema.sql](../data/schema.sql) and written by
 | `country` | `VARCHAR` | Optional |
 | `raw_payload` | `JSON` | Canonical mapped fields from that row, not every original column |
 
-The insert statement is `INSERT OR IGNORE`. The unique key
+The insert statement uses `ON CONFLICT (_workbook_sha256, _source_sheet,
+_source_row) DO NOTHING`. The unique key
 `(_workbook_sha256, _source_sheet, _source_row)` makes an identical file and
 row idempotent; it does not deduplicate invoice lines across different
 workbooks or business keys. The code also creates indexes on `invoice_no` and
-`invoice_ts_local`.
+`invoice_ts_local`. Other constraint failures are not ignored.
 
 ## Staging view: `staging.stg_invoice_lines`
 

@@ -1,9 +1,13 @@
 import errno
+from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
+import duckdb
 from loguru import logger
 
 from p01.config import config
+from p01.db.statement import INSERT
 
 
 class MissingDatabaseError(FileNotFoundError):
@@ -37,4 +41,17 @@ def load_schema(client, schema_path: str = config.schema_path):
         schema = f.read()
 
     return client.execute(schema)
+
+
+def insert_batch(
+    client: duckdb.DuckDBPyConnection,
+    rows: Sequence[tuple[Any, ...]],
+    statement: str = INSERT,
+) -> None:
+    if not rows:
+        return
+    if len(rows[0]) != 13:
+        raise ValueError("Raw invoice rows must contain 13 columns")
+    columns = [list(column) for column in zip(*rows, strict=True)]
+    client.execute(statement, columns)
 

@@ -35,6 +35,8 @@ The command reports `inserted N, total M`. Repeating it for an unchanged
 workbook is safe: the same workbook hash, sheet, and row are ignored on
 subsequent runs. The loader also prints a preview of up to ten raw rows.
 Run ingestion before dbt so `raw.invoice_lines` exists.
+Use `--batch-size 5000` (the default) to tune the number of rows sent in one
+DuckDB insert; it must be at least 1.
 
 If the database is missing, ingestion logs a warning and creates it, along
 with missing parent directories. To require an existing database instead:

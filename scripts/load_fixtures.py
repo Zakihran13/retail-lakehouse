@@ -9,7 +9,7 @@ import duckdb
 from openpyxl import load_workbook
 
 from p01.config import COLUMNS, MissingEnvironmentError, config
-from p01.db.db_loader import load_schema, prepare_database
+from p01.db.db_loader import insert_batch, load_schema, prepare_database
 from p01.db.statement import INSERT
 from p01.utils.checksum import (
     FIXTURE_GUIDANCE,
@@ -54,6 +54,8 @@ def iter_source_rows(path: Path) -> Iterator[tuple[str, int, dict[str, Any]]]:
 
 
 def load(source_path: Path, db_path: Path, batch_size: int = 5_000):
+    if batch_size < 1:
+        raise ValueError("batch_size must be at least 1")
     workbook_hash = load_manifest()
 
     logger.info("extracting workbook hash")
@@ -77,11 +79,11 @@ def load(source_path: Path, db_path: Path, batch_size: int = 5_000):
             batch_data.append(record(sheet, row_no, row, workbook_hash, ingest_at))
 
             if len(batch_data) >= batch_size:
-                con.executemany(INSERT, batch_data)
+                insert_batch(con, batch_data, INSERT)
                 batch_data.clear()
 
         if batch_data:
-            con.executemany(INSERT, batch_data)
+            insert_batch(con, batch_data, INSERT)
 
         data = con.execute("select * from raw.invoice_lines limit 10").df()
         print(data.to_string(index=False))
